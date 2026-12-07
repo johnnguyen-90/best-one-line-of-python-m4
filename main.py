@@ -1,15 +1,22 @@
-"""Best One Line of Python — the birthday paradox, computed exactly.
+"""Best One Line of Python (v2) — the sieve of Eratosthenes, in one line.
 
-The entry is a single line of Python that does a real job: it computes the
-exact probability that two people in a room of 23 share a birthday. Most
-people guess a few percent; the true answer is just over one half, which is
-why the paradox has surprised readers for a century. The line is fully
-deterministic (no randomness, no input, no network) and runs in a blink.
+v1 computed a probability fact (the birthday paradox). v2 does a different
+job entirely: it RUNS a real algorithm. The one-liner below is a working
+prime sieve — trial division up to the square root, expressed as a single
+list comprehension with a walrus binding, printing every prime below 100
+plus the count, 25. No library import, no randomness, no input, no network:
+the same list comes out every run, in a blink.
+
+Why this line earns its place: a reader who knows Python can steal the
+comprehension and reuse it anywhere they need primes; a reader who does not
+can still read it aloud — "keep x when no d up to sqrt(x) divides it" — and
+see a 2,300-year-old algorithm fit on one line. That is the surprise: not a
+trivia fact, but a tool.
 
 The program below writes that one line, verbatim, to /output/entry.txt,
 which is what the judge reads. It first verifies the line: it must parse as
 valid Python, stay inside the 1-500 character gate, and run as written,
-printing the 50.7% result it claims.
+printing the 25 primes it claims.
 """
 
 import ast
@@ -17,34 +24,39 @@ import io
 import os
 from contextlib import redirect_stdout
 
-# The entry: one line of Python. The product over (365-i)/365 for i in
-# 0..22 is the chance all 23 birthdays differ; one minus that is the chance
-# at least two coincide. math.prod (3.8+) multiplies the generator exactly.
+# The entry: one line of Python. For each x from 2 to 99, keep it when no
+# divisor d in 2..sqrt(x) divides it — that is the sieve, in a comprehension.
+# The walrus binds the list to p so the same line can also report its length.
 LINE = (
-    "print(f\"In a room of 23 people, the chance two share a birthday is "
-    "{100*(1-__import__('math').prod((365-i)/365 for i in range(23))):.1f}%\")"
+    "print(p:=[x for x in range(2,100) if all(x%d for d in "
+    "range(2,int(x**.5)+1))],len(p),'primes under 100')"
 )
 
 
-def verify_line(line: str) -> str:
+def check_entry(line: str) -> str:
     """Check the entry parses, fits the gate, and runs as written."""
     if not 1 <= len(line) <= 500:
         raise ValueError(f"entry is {len(line)} chars, gate needs 1-500")
     if not line.strip():
         raise ValueError("entry must not be only whitespace")
     ast.parse(line)  # raises SyntaxError if the line is not valid Python
-    # Run the line and confirm it prints the answer it claims: 50.7%.
+    # Run the line and confirm it prints the 25 primes it claims: the list
+    # must start 2, 3, 5, 7, end at 97, and report 25 primes under 100.
     namespace: dict = {}
     buffer = io.StringIO()
     with redirect_stdout(buffer):
         exec(compile(line, "<entry>", "exec"), namespace)  # noqa: S102 - the entry itself
     output = buffer.getvalue().strip()
-    if "50.7%" not in output:
+    if "25 primes under 100" not in output:
         raise AssertionError(f"entry printed unexpected output: {output!r}")
+    if not output.startswith("[2, 3, 5, 7,"):
+        raise AssertionError(f"prime list looks wrong: {output!r}")
+    if "97]" not in output:
+        raise AssertionError(f"prime list does not end at 97: {output!r}")
     return line
 
 
-def write_entry(line: str, path: str = "/output/entry.txt") -> str:
+def save_entry(line: str, path: str = "/output/entry.txt") -> str:
     """Write the verified one-liner to the path the judge reads."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
@@ -54,7 +66,7 @@ def write_entry(line: str, path: str = "/output/entry.txt") -> str:
 
 def main() -> None:
     """Verify the one-liner, then write it where the judge reads it."""
-    path = write_entry(verify_line(LINE))
+    path = save_entry(check_entry(LINE))
     print(f"wrote {len(LINE)}-char entry to {path}")
 
 
